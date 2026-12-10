@@ -6,6 +6,14 @@ Quien compra en la tienda avanza mucho más rápido (x2 dinero, auto-cobro, gote
 
 ---
 
+## 0. La forma más fácil: abrir el archivo .rbxl (sin instalar nada)
+
+1. Genera el archivo (o usa el que te paso ya hecho): `rojo build build.project.json -o MegaTycoon.rbxl`
+2. Haz doble clic en `MegaTycoon.rbxl` (o en Studio: **File → Open from File**).
+3. Pulsa **Play** (F5).
+
+Ojo: si cambias el código en este repo, ese archivo NO se actualiza solo. Para trabajar en serio usa Rojo (abajo).
+
 ## 1. Cómo conectar este proyecto con Roblox Studio (paso a paso)
 
 Usamos **Rojo**: un programa que sincroniza los archivos de esta carpeta con Studio en tiempo real.
@@ -108,6 +116,7 @@ se entiende en 30 segundos, cada compra acelera la siguiente, y el renacer da un
 
 ```
 default.project.json      ← mapa de Rojo (qué carpeta va a qué sitio de Studio)
+build.project.json        ← igual, pero con suelo y spawn, para crear un .rbxl listo para jugar
 src/shared/               → ReplicatedStorage.Shared
   Config.luau             ← IDs de tienda, economía, sonidos (lo que más tocarás)
   Items.luau              ← lista de goteros/mejoras/decoración con sus precios
