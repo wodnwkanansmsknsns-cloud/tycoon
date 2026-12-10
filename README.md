@@ -108,6 +108,12 @@ se entiende en 30 segundos, cada compra acelera la siguiente, y el renacer da un
   fuegos artificiales y una torre holográfica. 40 objetos en total.
 - **Renacer**: al tenerlo todo ($10B), renaces con +50% de dinero para siempre. Primera vuelta ~15 min, luego más rápido.
 - **Aviso "Siguiente"**: una barra abajo se llena con tu dinero hasta la próxima compra y late cuando ya puedes.
+- **Goteros en 3D que cambian con cada mejora** (`Style` en `Items.luau`): *Rústico* (madera y piedra con farol),
+  *Industrial* (metal, engranajes que giran, chispas), *Cristal* (gema flotante con aro de luz) y *Reactor*
+  del 2º piso (cápsula de cristal con núcleo de fuego, nieve, plasma, vacío, galaxia...). Cada gotero late con luz
+  cuando suelta una gota, y la gota también cambia: lingote de metal, cristal o bola de neón.
+- **Música**: lista de canciones animadas de la tienda de Roblox (licencia libre), en orden aleatorio con fundido,
+  algo más rápida durante el Boost, y botón 🎵/🔇 a la izquierda para silenciarla. Se cambian en `Config.Music`.
 - **Mundo decorado**: plaza central con monedas gigantes que giran, farolas, árboles y flores;
   cada parcela tiene su color (borde de neón, arco de entrada con tu nombre, barandillas).
 - **Feedback por todas partes**: números que saltan, monedas que vuelan al contador, sonido que sube de tono
@@ -138,6 +144,7 @@ src/client/               → StarterPlayerScripts.Client
   Hud.luau                ← interfaz: dinero, progreso, avisos, confeti...
   Shop.luau               ← ventana de tienda
   Effects.luau            ← sonidos, botones verdes/rojos, animación al construir
+  Music.luau              ← música de fondo y botón de silencio
   Ui.luau                 ← ayudas para crear interfaz
 ```
 

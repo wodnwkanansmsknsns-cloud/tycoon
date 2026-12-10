@@ -122,17 +122,71 @@ end
 -- Piezas que giran y flotan (gemas de los Mega Goteros, monedas gigantes)
 -- Se mueven solo en tu pantalla, así no cuestan nada al servidor.
 ---------------------------------------------------------------------------
-local spinning = {} -- [BasePart] = { Base = CFrame, Speed = number, Phase = number }
+-- Atributos: Spin = gira sobre el eje vertical y flota; SpinSelf = gira sobre su
+-- propio eje (engranajes); NoBob = no flota; Phase = fase fija (piezas que van juntas)
+local spinning = {} -- [BasePart] = { Base, Speed, Phase, Self, Bob }
 
 local function track(obj)
-	if obj:IsA("BasePart") and obj:GetAttribute("Spin") then
+	if obj:IsA("BasePart") and (obj:GetAttribute("Spin") or obj:GetAttribute("SpinSelf")) then
 		task.defer(function()
 			if obj.Parent and not spinning[obj] then
-				spinning[obj] = { Base = obj.CFrame, Speed = obj:GetAttribute("Spin"), Phase = math.random() * 6 }
+				local self = obj:GetAttribute("SpinSelf")
+				spinning[obj] = {
+					Base = obj.CFrame,
+					Speed = self or obj:GetAttribute("Spin"),
+					Phase = obj:GetAttribute("Phase") or math.random() * 6,
+					Self = self ~= nil,
+					Bob = not self and not obj:GetAttribute("NoBob"),
+				}
 			end
 		end)
 	end
 end
+
+---------------------------------------------------------------------------
+-- "Latido" del gotero cada vez que suelta una gota (solo en tu parcela)
+---------------------------------------------------------------------------
+local pulsing = {}
+local function pulse(model)
+	if not model or pulsing[model] then
+		return
+	end
+	local core = model:FindFirstChild("Core") or model:FindFirstChild("Gem") or model:FindFirstChild("Lantern") or model:FindFirstChild("GlowHoop")
+	local glow = core and core:FindFirstChildOfClass("PointLight")
+	if not glow then
+		return
+	end
+	pulsing[model] = true
+	local base = glow.Brightness
+	glow.Brightness = base * 2.5
+	TweenService:Create(glow, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Brightness = base }):Play()
+	task.delay(0.36, function()
+		pulsing[model] = nil
+	end)
+end
+
+local watchedDrops
+local function watchDrops()
+	local index = player:GetAttribute("PlotIndex")
+	local tycoons = Workspace:FindFirstChild("Tycoons")
+	local plot = index and tycoons and tycoons:FindFirstChild("Plot" .. index)
+	local drops = plot and plot:FindFirstChild("Drops")
+	if not drops or drops == watchedDrops then
+		return
+	end
+	watchedDrops = drops
+	drops.ChildAdded:Connect(function(drop)
+		local from = drop:GetAttribute("From")
+		if from then
+			pulse(plot:FindFirstChild(from))
+		end
+	end)
+end
+player:GetAttributeChangedSignal("PlotIndex"):Connect(function()
+	task.wait(0.5)
+	watchDrops()
+end)
+task.delay(1, watchDrops)
 
 for _, d in ipairs(Workspace:GetDescendants()) do
 	track(d)
@@ -145,10 +199,14 @@ end)
 game:GetService("RunService").RenderStepped:Connect(function()
 	local t = os.clock()
 	for p, info in pairs(spinning) do
-		local bob = math.sin(t * 2 + info.Phase) * 0.35
-		p.CFrame = CFrame.new(info.Base.Position + Vector3.new(0, bob, 0))
-			* CFrame.Angles(0, t * info.Speed + info.Phase, 0)
-			* info.Base.Rotation
+		if info.Self then
+			p.CFrame = info.Base * CFrame.Angles(t * info.Speed + info.Phase, 0, 0)
+		else
+			local bob = info.Bob and math.sin(t * 2 + info.Phase) * 0.35 or 0
+			p.CFrame = CFrame.new(info.Base.Position + Vector3.new(0, bob, 0))
+				* CFrame.Angles(0, t * info.Speed + info.Phase, 0)
+				* info.Base.Rotation
+		end
 	end
 end)
 

@@ -226,9 +226,25 @@ local function spawnDrop(plot, item)
 		light.Color = drop.Color
 		light.Parent = drop
 	else
+		-- Cada estilo de gotero suelta una gota distinta
 		drop.Color = item.Color
-		drop.Material = Enum.Material.SmoothPlastic
+		if item.Style == "Industrial" then
+			drop.Size = Vector3.new(1.6, 0.8, 1)
+			drop.Material = Enum.Material.Metal
+			drop.Reflectance = 0.2
+		elseif item.Style == "Crystal" then
+			drop.Material = Enum.Material.Glass
+			drop.Reflectance = 0.3
+			drop.Transparency = 0.15
+		elseif item.Style == "Reactor" then
+			drop.Shape = Enum.PartType.Ball
+			drop.Size = Vector3.one * 1.5
+			drop.Material = Enum.Material.Neon
+		else
+			drop.Material = Enum.Material.SmoothPlastic
+		end
 	end
+	drop:SetAttribute("From", item.Id)
 	local jitter = Vector3.new((math.random() - 0.5) * 0.6, 0, (math.random() - 0.5) * 0.6)
 	drop.CFrame = CFrame.new(Builders.dropPoint(plot, item) + jitter)
 	drop:SetAttribute("Value", value)

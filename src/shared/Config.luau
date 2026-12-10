@@ -151,6 +151,21 @@ Config.Sounds = {
 	Rebirth = "rbxasset://sounds/swoosh.wav",
 }
 
+-- Música de fondo: canciones alegres de la librería con licencia de Roblox
+-- (APM Music, gratis para usar en juegos de Roblox). Suenan en orden aleatorio.
+-- Para cambiar una, busca en la Creator Store > Audio y pega su número.
+Config.Music = {
+	Volume = 0.3,
+	Tracks = {
+		{ Id = 1842976958, Name = "Arcade Weekend" },
+		{ Id = 9045832226, Name = "Happy Bounce" },
+		{ Id = 1842673501, Name = "Sugar Frosting" },
+		{ Id = 1847075059, Name = "Uptempo Upbeat" },
+		{ Id = 9042466716, Name = "Blue Horizons" },
+		{ Id = 1839802242, Name = "Bouncy Funk" },
+	},
+}
+
 Config.DataStoreName = "MegaTycoon_v1"
 Config.AutosaveInterval = 60
 

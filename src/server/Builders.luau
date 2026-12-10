@@ -641,57 +641,33 @@ end
 
 local builders = {}
 
-function builders.Dropper(plot, item, m)
-	local info = LINES[item.Line]
-	local s = info.Big and 1.4 or 1
-	local x = dropperX(item)
-	local z = info.Z
-	local y = info.Y
-	local bodyY = y + 10 + (s - 1) * 2
-	local body = part({
-		Name = "Body",
-		Size = Vector3.new(5, 4, 5) * s,
-		CFrame = at(plot, x, bodyY, z),
-		Color = item.Color,
-		Material = Enum.Material.Metal,
-	}, m)
-	-- Tapa redonda
-	deco({
-		Name = "Cap",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(1, 5.6 * s, 5.6 * s),
-		CFrame = at(plot, x, bodyY + 2 * s + 0.5, z) * UPRIGHT,
-		Color = item.Color:Lerp(Color3.new(0, 0, 0), 0.35),
-		Material = Enum.Material.SmoothPlastic,
-	}, m)
-	-- Gema brillante encima
-	local gem = deco({
-		Name = "Gem",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.one * 2 * s,
-		CFrame = at(plot, x, bodyY + 2 * s + 1.6 * s, z),
-		Color = item.Color:Lerp(Color3.new(1, 1, 1), 0.25),
-		Material = Enum.Material.Neon,
-	}, m)
-	light(gem, item.Color, 10 * s, 1.6)
-	if info.Big then
-		gem:SetAttribute("Spin", 2)
-		sparkles(gem, item.Color, 4)
-	end
-	-- Anillo de neón
-	deco({
-		Name = "Stripe",
-		Size = Vector3.new(5.2 * s, 0.6, 5.2 * s),
-		CFrame = at(plot, x, bodyY, z),
-		Color = item.Color:Lerp(Color3.new(1, 1, 1), 0.5),
-		Material = Enum.Material.Neon,
-	}, m)
-	-- Embudo por donde salen las gotas
+-- GOTEROS: 4 estilos que cambian mucho según la mejora
+--   Rustic     : caja de madera/piedra con monedas encima y engranaje
+--   Industrial : depósito metálico con tuberías, manómetro y chimenea
+--   Crystal    : cristal gigante flotando sobre un pedestal con anillo
+--   Reactor    : Mega Goteros del 2º piso, reactor con núcleo y anillos
+-- Las piezas con "Spin"/"SpinSelf" las mueve el cliente (gratis para el servidor).
+local function shade(c: Color3, k: number)
+	return c:Lerp(Color3.new(0, 0, 0), k)
+end
+local function tint(c: Color3, k: number)
+	return c:Lerp(Color3.new(1, 1, 1), k)
+end
+
+local function material(name, default)
+	local ok, value = pcall(function()
+		return Enum.Material[name]
+	end)
+	return (ok and value) or default
+end
+
+-- Boca por donde salen las gotas (las gotas aparecen a 5.5 de altura)
+local function spout(m, o, color)
 	deco({
 		Name = "Funnel",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(1.4, 2.6, 2.6),
-		CFrame = at(plot, x, y + 7.3, z) * UPRIGHT,
+		CFrame = o * CFrame.new(0, 7.3, 0) * UPRIGHT,
 		Color = Color3.fromRGB(55, 58, 68),
 		Material = Enum.Material.Metal,
 	}, m)
@@ -699,19 +675,314 @@ function builders.Dropper(plot, item, m)
 		Name = "FunnelGlow",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.2, 2.8, 2.8),
-		CFrame = at(plot, x, y + 6.55, z) * UPRIGHT,
-		Color = item.Color,
+		CFrame = o * CFrame.new(0, 6.55, 0) * UPRIGHT,
+		Color = color,
 		Material = Enum.Material.Neon,
 	}, m)
-	-- Soporte trasero
-	local supportZ = z - 2.5 * s - 0.5
-	part({
-		Name = "Support",
-		Size = Vector3.new(1.2, bodyY - y, 1.2),
-		CFrame = at(plot, x, y + (bodyY - y) / 2, supportZ),
-		Color = Color3.fromRGB(60, 62, 72),
+end
+
+-- Engranaje en cruz que gira sobre su eje (cf: su eje X es el eje de giro)
+local function gear(m, cf: CFrame, color: Color3, speed: number)
+	deco({
+		Name = "GearHub",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.6, 1.2, 1.2),
+		CFrame = cf,
+		Color = shade(color, 0.3),
 		Material = Enum.Material.Metal,
 	}, m)
+	for _, size in ipairs({ Vector3.new(0.4, 3, 0.6), Vector3.new(0.4, 0.6, 3) }) do
+		local arm = deco({ Name = "Gear", Size = size, CFrame = cf, Color = color, Material = Enum.Material.Metal }, m)
+		arm:SetAttribute("SpinSelf", speed)
+		arm:SetAttribute("Phase", 0)
+	end
+end
+
+local function emitter(parent, props)
+	local a = Instance.new("Attachment")
+	a.Parent = parent
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.LightEmission = 1
+	for k, v in pairs(props) do
+		e[k] = v
+	end
+	e.Parent = a
+	return e
+end
+
+local dropperStyles = {}
+
+function dropperStyles.Rustic(item, m, o)
+	local c = item.Color
+	local mat = material(item.Mat or "WoodPlanks", Enum.Material.WoodPlanks)
+	local body = part({ Name = "Body", Size = Vector3.new(5, 4, 5), CFrame = o * CFrame.new(0, 10, 0), Color = c, Material = mat }, m)
+	-- Postes en las esquinas y bandas metálicas
+	for _, cx in ipairs({ -2.4, 2.4 }) do
+		for _, cz in ipairs({ -2.4, 2.4 }) do
+			deco({ Name = "Post", Size = Vector3.new(0.7, 4.6, 0.7), CFrame = o * CFrame.new(cx, 10, cz), Color = shade(c, 0.45), Material = Enum.Material.Wood }, m)
+		end
+	end
+	for _, by in ipairs({ 8.3, 11.7 }) do
+		deco({ Name = "Band", Size = Vector3.new(5.3, 0.45, 5.3), CFrame = o * CFrame.new(0, by, 0), Color = Color3.fromRGB(75, 75, 85), Material = Enum.Material.Metal }, m)
+	end
+	-- Montón de monedas encima
+	deco({ Name = "Pile", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.6, CFrame = o * CFrame.new(0, 11.4, 0), Color = GOLD, Material = Enum.Material.Foil }, m)
+	for k = 1, 4 do
+		local yaw = k * 1.6
+		deco({
+			Name = "Coin",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.3, 1.2, 1.2),
+			CFrame = o * CFrame.new(math.cos(yaw) * 1.2, 13 + (k % 2) * 0.3, math.sin(yaw) * 1.2) * CFrame.Angles(0.3 * k, yaw, 0.6),
+			Color = Color3.fromRGB(255, 215, 70),
+			Material = Enum.Material.Foil,
+		}, m)
+	end
+	-- Engranaje en el lado derecho
+	gear(m, o * CFrame.new(2.85, 10, 0), Color3.fromRGB(150, 150, 160), 2.5)
+	-- Patas de madera con travesaño
+	for _, side in ipairs({ -1, 1 }) do
+		part({ Name = "Leg", Size = Vector3.new(0.8, 8, 0.8), CFrame = o * CFrame.new(side * 2, 4, -2.9), Color = shade(c, 0.35), Material = Enum.Material.Wood }, m)
+	end
+	deco({ Name = "Crossbar", Size = Vector3.new(4.8, 0.5, 0.5), CFrame = o * CFrame.new(0, 4, -2.9), Color = shade(c, 0.35), Material = Enum.Material.Wood }, m)
+	-- Farolillo
+	local lantern = deco({ Name = "Lantern", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = o * CFrame.new(-2.9, 11.2, 1.8), Color = Color3.fromRGB(255, 200, 110), Material = Enum.Material.Neon }, m)
+	light(lantern, Color3.fromRGB(255, 190, 120), 10, 1)
+	spout(m, o, tint(c, 0.3))
+	return body
+end
+
+function dropperStyles.Industrial(item, m, o)
+	local c = item.Color
+	local mat = material(item.Mat or "Metal", Enum.Material.Metal)
+	local body = part({ Name = "Body", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5, 5, 5), CFrame = o * CFrame.new(0, 10.3, 0) * UPRIGHT, Color = c, Material = mat }, m)
+	-- Cúpula
+	deco({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.one * 5, CFrame = o * CFrame.new(0, 12.6, 0), Color = tint(c, 0.15), Material = mat }, m)
+	-- Aros: dos metálicos y uno de neón en el centro
+	for _, ry in ipairs({ 8.1, 12.5 }) do
+		deco({ Name = "Hoop", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 5.3, 5.3), CFrame = o * CFrame.new(0, ry, 0) * UPRIGHT, Color = Color3.fromRGB(60, 62, 72), Material = Enum.Material.Metal }, m)
+	end
+	local glow = deco({ Name = "GlowHoop", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 5.25, 5.25), CFrame = o * CFrame.new(0, 10.3, 0) * UPRIGHT, Color = tint(c, 0.4), Material = Enum.Material.Neon }, m)
+	light(glow, c, 12, 1.4)
+	-- Chimenea con humo
+	local chimney = deco({ Name = "Chimney", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 1.1, 1.1), CFrame = o * CFrame.new(1.4, 15, -1.2) * UPRIGHT, Color = Color3.fromRGB(50, 52, 60), Material = Enum.Material.Metal }, m)
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(200, 200, 210)
+	smoke.Opacity = 0.12
+	smoke.RiseVelocity = 3
+	smoke.Size = 0.8
+	smoke.Parent = chimney
+	-- Manómetro delante
+	deco({ Name = "Gauge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.5, 1.5), CFrame = o * CFrame.new(0, 10.8, 2.6) * CFrame.Angles(0, math.pi / 2, 0), Color = WHITE, Material = Enum.Material.SmoothPlastic }, m)
+	deco({ Name = "Needle", Size = Vector3.new(0.12, 0.65, 0.1), CFrame = o * CFrame.new(0.15, 10.95, 2.8) * CFrame.Angles(0, 0, -0.6), Color = Color3.fromRGB(230, 40, 40), Material = Enum.Material.Neon }, m)
+	-- Tuberías
+	deco({ Name = "Pipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 0.7, 0.7), CFrame = o * CFrame.new(3, 9.4, 0), Color = Color3.fromRGB(180, 120, 60), Material = Enum.Material.Metal }, m)
+	deco({ Name = "Pipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5.6, 0.7, 0.7), CFrame = o * CFrame.new(3.5, 6.9, 0) * UPRIGHT, Color = Color3.fromRGB(180, 120, 60), Material = Enum.Material.Metal }, m)
+	-- Engranaje detrás (gira sobre el eje Z de la parcela)
+	gear(m, o * CFrame.new(0, 10.3, -2.85) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(160, 160, 170), -2)
+	-- Columna con placa
+	part({ Name = "Support", Size = Vector3.new(1.2, 7.8, 1.2), CFrame = o * CFrame.new(0, 3.9, -3.3), Color = Color3.fromRGB(60, 62, 72), Material = Enum.Material.Metal }, m)
+	deco({ Name = "Plate", Size = Vector3.new(3, 0.4, 3), CFrame = o * CFrame.new(0, 0.2, -3.3), Color = Color3.fromRGB(60, 62, 72), Material = Enum.Material.DiamondPlate }, m)
+	if item.Fx == "Sparkle" then
+		sparkles(body, GOLD, 8)
+	end
+	spout(m, o, tint(c, 0.3))
+	return body
+end
+
+function dropperStyles.Crystal(item, m, o)
+	local c = item.Color
+	local body = part({ Name = "Body", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 5.4, 5.4), CFrame = o * CFrame.new(0, 8.4, 0) * UPRIGHT, Color = Color3.fromRGB(40, 42, 56), Material = Enum.Material.Metal }, m)
+	deco({ Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 5.7, 5.7), CFrame = o * CFrame.new(0, 9.2, 0) * UPRIGHT, Color = c, Material = Enum.Material.Neon }, m)
+	-- Garras doradas que sujetan el cristal
+	for k = 0, 3 do
+		local yaw = k * math.pi / 2 + math.pi / 4
+		deco({
+			Name = "Claw",
+			Size = Vector3.new(0.5, 3.2, 0.5),
+			CFrame = o * CFrame.new(0, 9.2, 0) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, 1.4, 2) * CFrame.Angles(math.rad(-22), 0, 0),
+			Color = GOLD,
+			Material = Enum.Material.Foil,
+		}, m)
+	end
+	-- Cristal flotando con núcleo brillante y anillo que orbita
+	local gemCF = o * CFrame.new(0, 12.2, 0)
+	local gem = deco({
+		Name = "Gem",
+		Size = Vector3.one * 2.7,
+		CFrame = gemCF * CFrame.Angles(math.rad(45), 0, math.rad(45)),
+		Color = c,
+		Material = Enum.Material.Glass,
+		Transparency = 0.15,
+		Reflectance = 0.25,
+	}, m)
+	local core = deco({ Name = "Core", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.5, CFrame = gemCF, Color = tint(c, 0.35), Material = Enum.Material.Neon }, m)
+	local ring = deco({ Name = "Orbit", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 5, 5), CFrame = gemCF * CFrame.Angles(0, 0, math.rad(70)), Color = tint(c, 0.5), Material = Enum.Material.Neon }, m)
+	for _, p in ipairs({ gem, core, ring }) do
+		p:SetAttribute("Spin", p == ring and -1.2 or 1.4)
+		p:SetAttribute("Phase", 0)
+	end
+	light(core, c, 14, 2.5)
+	sparkles(core, c, item.Fx == "Sparkle" and 12 or 5)
+	-- Columna con línea de neón
+	part({ Name = "Support", Size = Vector3.new(1, 7.7, 1), CFrame = o * CFrame.new(0, 3.85, -2.9), Color = shade(c, 0.55), Material = Enum.Material.Metal }, m)
+	deco({ Name = "SupportGlow", Size = Vector3.new(0.3, 7.7, 0.3), CFrame = o * CFrame.new(0, 3.85, -2.35), Color = c, Material = Enum.Material.Neon }, m)
+	spout(m, o, c)
+	return body
+end
+
+function dropperStyles.Reactor(item, m, o)
+	local c = item.Color
+	local fx = item.Fx
+	local dark = Color3.fromRGB(36, 38, 52)
+	local body = part({ Name = "Body", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 7.6, 7.6), CFrame = o * CFrame.new(0, 9, 0) * UPRIGHT, Color = dark, Material = Enum.Material.DiamondPlate }, m)
+	deco({ Name = "BaseRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 8, 8), CFrame = o * CFrame.new(0, 9.5, 0) * UPRIGHT, Color = c, Material = Enum.Material.Neon }, m)
+	deco({ Name = "Cap", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 7.6, 7.6), CFrame = o * CFrame.new(0, 16.4, 0) * UPRIGHT, Color = dark, Material = Enum.Material.Metal }, m)
+	deco({ Name = "CapRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 8, 8), CFrame = o * CFrame.new(0, 15.9, 0) * UPRIGHT, Color = c, Material = Enum.Material.Neon }, m)
+	-- Columnas alrededor del depósito de cristal
+	for k = 0, 3 do
+		local yaw = k * math.pi / 2 + math.pi / 4
+		part({ Name = "Pillar", Size = Vector3.new(0.7, 6.4, 0.7), CFrame = o * CFrame.new(0, 12.7, 0) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, 0, 3.3), Color = STEEL, Material = Enum.Material.Metal }, m)
+	end
+	local container = deco({
+		Name = "Container",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(6, 5, 5),
+		CFrame = o * CFrame.new(0, 12.7, 0) * UPRIGHT,
+		Color = tint(c, 0.6),
+		Material = Enum.Material.Glass,
+		Transparency = 0.6,
+	}, m)
+	-- Núcleo
+	local coreCF = o * CFrame.new(0, 12.7, 0)
+	local core = deco({
+		Name = "Core",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 3,
+		CFrame = coreCF,
+		Color = c,
+		Material = material(item.CoreMat or "Neon", Enum.Material.Neon),
+	}, m)
+	core:SetAttribute("Spin", 1)
+	core:SetAttribute("Phase", 0)
+	light(core, c, 24, 3)
+	-- Dos anillos que orbitan en direcciones distintas
+	local r1 = deco({ Name = "Orbit", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 6.6, 6.6), CFrame = coreCF * CFrame.Angles(0, 0, math.rad(65)), Color = tint(c, 0.4), Material = Enum.Material.Neon }, m)
+	local r2 = deco({ Name = "Orbit", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 5.8, 5.8), CFrame = coreCF * CFrame.Angles(math.rad(70), 0, math.rad(20)), Color = tint(c, 0.6), Material = Enum.Material.Neon }, m)
+	r1:SetAttribute("Spin", 1.8)
+	r1:SetAttribute("NoBob", true)
+	r2:SetAttribute("Spin", -2.4)
+	r2:SetAttribute("NoBob", true)
+	-- Tubos de energía a los lados
+	for _, side in ipairs({ -1, 1 }) do
+		deco({ Name = "Tube", Shape = Enum.PartType.Cylinder, Size = Vector3.new(15.8, 0.6, 0.6), CFrame = o * CFrame.new(side * 4.3, 8.2, -1.2) * UPRIGHT, Color = c, Material = Enum.Material.Neon, Transparency = 0.15 }, m)
+	end
+	-- Antena con luz
+	deco({ Name = "Antenna", Size = Vector3.new(0.3, 2, 0.3), CFrame = o * CFrame.new(0, 17.9, 0), Color = STEEL, Material = Enum.Material.Metal }, m)
+	local beacon = deco({ Name = "Beacon", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = o * CFrame.new(0, 19, 0), Color = tint(c, 0.3), Material = Enum.Material.Neon }, m)
+	sparkles(beacon, c, 3)
+	-- Columna de soporte
+	part({ Name = "Support", Size = Vector3.new(1.6, 8.4, 1.6), CFrame = o * CFrame.new(0, 4.2, -4.2), Color = Color3.fromRGB(60, 62, 72), Material = Enum.Material.Metal }, m)
+	deco({ Name = "Plate", Size = Vector3.new(4, 0.4, 4), CFrame = o * CFrame.new(0, 0.2, -4.2), Color = dark, Material = Enum.Material.DiamondPlate }, m)
+
+	-- Efecto propio de cada Mega Gotero
+	if fx == "Fire" then
+		local f = Instance.new("Fire")
+		f.Color = c
+		f.SecondaryColor = Color3.fromRGB(255, 220, 80)
+		f.Size = 5
+		f.Heat = 8
+		f.Parent = core
+		body.Material = Enum.Material.CrackedLava
+	elseif fx == "Snow" then
+		emitter(container, {
+			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 230, 255)),
+			Size = NumberSequence.new(0.5, 0.2),
+			Lifetime = NumberRange.new(2, 3),
+			Speed = NumberRange.new(1, 2),
+			SpreadAngle = Vector2.new(180, 180),
+			Acceleration = Vector3.new(0, -2, 0),
+			Rate = 14,
+		})
+		body.Material = Enum.Material.Ice
+		body.Color = Color3.fromRGB(190, 230, 255)
+	elseif fx == "Plasma" then
+		emitter(core, {
+			Color = ColorSequence.new(c, Color3.fromRGB(255, 200, 255)),
+			Size = NumberSequence.new(0.8, 0),
+			Lifetime = NumberRange.new(0.4, 0.8),
+			Speed = NumberRange.new(5, 9),
+			SpreadAngle = Vector2.new(180, 180),
+			Rate = 22,
+		})
+		container.Material = Enum.Material.ForceField
+		container.Transparency = 0
+	elseif fx == "Neon" then
+		for _, y in ipairs({ 11.2, 14.2 }) do
+			deco({ Name = "ExtraRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 5.3, 5.3), CFrame = o * CFrame.new(0, y, 0) * UPRIGHT, Color = c, Material = Enum.Material.Neon }, m)
+		end
+	elseif fx == "Smoke" then
+		local smoke = Instance.new("Smoke")
+		smoke.Color = Color3.fromRGB(90, 70, 60)
+		smoke.Opacity = 0.2
+		smoke.RiseVelocity = 2
+		smoke.Size = 2
+		smoke.Parent = core
+		local f = Instance.new("Fire")
+		f.Color = Color3.fromRGB(255, 120, 30)
+		f.SecondaryColor = Color3.fromRGB(255, 60, 0)
+		f.Size = 3
+		f.Heat = 4
+		f.Parent = core
+	elseif fx == "Void" then
+		core.Color = Color3.fromRGB(5, 0, 15)
+		local aura = deco({ Name = "Aura", Shape = Enum.PartType.Ball, Size = Vector3.one * 4.4, CFrame = coreCF, Color = Color3.fromRGB(170, 80, 255), Material = Enum.Material.ForceField }, m)
+		aura:SetAttribute("Spin", -3)
+		aura:SetAttribute("Phase", 0)
+		emitter(aura, {
+			Color = ColorSequence.new(Color3.fromRGB(190, 120, 255), Color3.fromRGB(40, 0, 80)),
+			Size = NumberSequence.new(0.6, 0),
+			Lifetime = NumberRange.new(0.6, 1),
+			Speed = NumberRange.new(-6, -3), -- hacia dentro: se lo "traga"
+			SpreadAngle = Vector2.new(180, 180),
+			Rate = 20,
+		})
+	elseif fx == "Nova" then
+		local f = Instance.new("Fire")
+		f.Color = Color3.fromRGB(255, 230, 120)
+		f.SecondaryColor = Color3.fromRGB(255, 120, 40)
+		f.Size = 7
+		f.Heat = 12
+		f.Parent = core
+		sparkles(core, GOLD, 14)
+		core:FindFirstChildOfClass("PointLight").Range = 32
+	elseif fx == "Galaxy" then
+		local aura = deco({ Name = "Aura", Shape = Enum.PartType.Ball, Size = Vector3.one * 4.4, CFrame = coreCF, Color = Color3.fromRGB(90, 120, 255), Material = Enum.Material.ForceField }, m)
+		aura:SetAttribute("Spin", 2)
+		aura:SetAttribute("Phase", 0)
+		emitter(container, {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 255)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 200, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+			}),
+			Size = NumberSequence.new(0.4, 0),
+			Lifetime = NumberRange.new(1.5, 2.5),
+			Speed = NumberRange.new(0.5, 1.5),
+			SpreadAngle = Vector2.new(180, 180),
+			Rate = 18,
+		})
+	end
+	spout(m, o, c)
+	return body
+end
+
+function builders.Dropper(plot, item, m)
+	local info = LINES[item.Line]
+	local o = at(plot, dropperX(item), info.Y, info.Z)
+	local style = dropperStyles[item.Style or (info.Big and "Reactor" or "Industrial")] or dropperStyles.Industrial
+	local body = style(item, m, o)
 	m.PrimaryPart = body
 end
 

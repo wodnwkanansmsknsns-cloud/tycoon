@@ -126,7 +126,7 @@ function Hud.init(callbacks)
 		Name = "Side",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(120, 260),
+		Size = UDim2.fromOffset(120, 320),
 	})
 
 	local shopButton = Ui.new("TextButton", {
@@ -159,6 +159,27 @@ function Hud.init(callbacks)
 		Ui.pop(giftPop, 0.85)
 		callbacks.claimGift()
 	end)
+
+	-- Botón de música (silenciar / activar)
+	if callbacks.toggleMusic then
+		local musicButton = Ui.new("TextButton", {
+			Position = UDim2.fromOffset(15, 250),
+			Size = UDim2.fromOffset(80, 60),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			Text = "",
+			Parent = side,
+		}, { Ui.corner(18), Ui.stroke(4), Ui.gradient(Color3.fromRGB(110, 190, 255), Color3.fromRGB(40, 110, 220)) })
+		local icon = Ui.label({ Size = UDim2.new(1, -16, 1, -12), Position = UDim2.fromOffset(8, 6), Text = "", Parent = musicButton })
+		local musicPop = Ui.new("UIScale", { Parent = musicButton })
+		local function show(muted)
+			icon.Text = muted and "🔇" or "🎵"
+		end
+		show(callbacks.isMusicMuted and callbacks.isMusicMuted())
+		musicButton.Activated:Connect(function()
+			Ui.pop(musicPop, 0.85)
+			show(callbacks.toggleMusic())
+		end)
+	end
 
 	-------------------------------------------------- Progreso al renacer (abajo)
 	local progressHolder = widget({

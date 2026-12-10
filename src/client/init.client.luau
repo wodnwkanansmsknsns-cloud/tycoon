@@ -8,6 +8,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Hud = require(script.Hud)
 local Shop = require(script.Shop)
 local Effects = require(script.Effects)
+local Music = require(script.Music)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -23,7 +24,24 @@ Hud.init({
 	claimGift = function()
 		Action:FireServer("Gift")
 	end,
+	toggleMusic = Music.toggle,
+	isMusicMuted = Music.isMuted,
 })
+
+-- Música: al empezar cada canción sale un aviso pequeño con su nombre
+Music.start(function(name)
+	Hud.toast("🎵 " .. name)
+end)
+player:GetAttributeChangedSignal("BoostEnds"):Connect(function()
+	Music.setBoosted((player:GetAttribute("BoostEnds") or 0) > workspace:GetServerTimeNow())
+end)
+task.spawn(function()
+	-- el boost se acaba solo: revisamos de vez en cuando
+	while true do
+		task.wait(5)
+		Music.setBoosted((player:GetAttribute("BoostEnds") or 0) > workspace:GetServerTimeNow())
+	end
+end)
 
 -- Atajo de teclado: B abre la tienda
 UserInputService.InputBegan:Connect(function(input, processed)
