@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
@@ -262,6 +263,99 @@ local function onCollectorTouched(plot, hit: BasePart)
 end
 
 ---------------------------------------------------------------------------
+-- Piezas con comportamiento: recolector de arriba, teletransportes y fuegos
+---------------------------------------------------------------------------
+local lastTeleport = {} -- [Player] = os.clock()
+
+local function fireworkLoop(launcher: BasePart)
+	task.spawn(function()
+		while launcher.Parent do
+			task.wait(2.5 + math.random() * 2.5)
+			if not launcher.Parent then
+				break
+			end
+			local color = Color3.fromHSV(math.random(), 0.75, 1)
+			local rocket = Instance.new("Part")
+			rocket.Name = "Rocket"
+			rocket.Anchored = true
+			rocket.CanCollide = false
+			rocket.CanTouch = false
+			rocket.CanQuery = false
+			rocket.Size = Vector3.new(0.6, 1.6, 0.6)
+			rocket.Color = color
+			rocket.Material = Enum.Material.Neon
+			rocket.CFrame = CFrame.new(launcher.Position + Vector3.new(0, 2, 0))
+			rocket.Parent = launcher.Parent
+			local tween = TweenService:Create(
+				rocket,
+				TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ CFrame = rocket.CFrame + Vector3.new(math.random(-6, 6), 34, math.random(-6, 6)) }
+			)
+			tween:Play()
+			tween.Completed:Wait()
+			if not rocket.Parent then
+				continue
+			end
+			-- ¡Explosión!
+			rocket.Transparency = 1
+			local burst = Instance.new("ParticleEmitter")
+			burst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			burst.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+			burst.LightEmission = 1
+			burst.Size = NumberSequence.new(1.6, 0)
+			burst.Lifetime = NumberRange.new(0.8, 1.4)
+			burst.Speed = NumberRange.new(18, 26)
+			burst.SpreadAngle = Vector2.new(180, 180)
+			burst.Drag = 2
+			burst.Acceleration = Vector3.new(0, -8, 0)
+			burst.Rate = 500
+			burst.Parent = rocket
+			local flash = Instance.new("PointLight")
+			flash.Color = color
+			flash.Range = 40
+			flash.Brightness = 4
+			flash.Parent = rocket
+			task.wait(0.12)
+			burst.Enabled = false
+			flash.Enabled = false
+			Debris:AddItem(rocket, 2)
+		end
+	end)
+end
+
+local function hookItem(plot, model: Instance)
+	for _, d in ipairs(model:GetDescendants()) do
+		if not d:IsA("BasePart") then
+			continue
+		end
+		if d:GetAttribute("Collector") then
+			d.Touched:Connect(function(hit)
+				onCollectorTouched(plot, hit)
+			end)
+		end
+		local target = d:GetAttribute("Teleport")
+		if typeof(target) == "CFrame" then
+			d.Touched:Connect(function(hit)
+				local player = playerFromHit(hit)
+				if not player or not player.Character then
+					return
+				end
+				local t = os.clock()
+				if lastTeleport[player] and t - lastTeleport[player] < 1.5 then
+					return
+				end
+				lastTeleport[player] = t
+				player.Character:PivotTo(target)
+				TycoonService.fx(player, "Teleport", {})
+			end)
+		end
+		if d:GetAttribute("Firework") then
+			fireworkLoop(d)
+		end
+	end
+end
+
+---------------------------------------------------------------------------
 -- Botones
 ---------------------------------------------------------------------------
 local function isAvailable(data, item)
@@ -281,6 +375,22 @@ local function allOwned(data)
 		end
 	end
 	return true
+end
+
+-- Etiqueta pequeña encima de cada botón
+local function itemTag(item): string
+	if item.Kind == "Dropper" then
+		return "GOTERO · " .. Format.money(item.Value) .. "/gota"
+	elseif item.Kind == "Refiner" then
+		return "MEJORA · +" .. math.floor(item.Bonus * 100) .. "% dinero"
+	elseif item.Kind == "Decor" then
+		return "DECORACIÓN · +" .. math.floor(item.Bonus * 100) .. "%"
+	elseif item.Kind == "Line" then
+		return "NUEVA CINTA"
+	elseif item.Kind == "Floor" then
+		return "🏢 NUEVO PISO 🏢"
+	end
+	return ""
 end
 
 local function refreshButtons(plot)
@@ -326,13 +436,14 @@ local function refreshButtons(plot)
 				id,
 				"RENACER (+" .. math.floor(Config.RebirthBonus * 100) .. "% para siempre)",
 				Config.RebirthCost,
-				Format.money(Config.RebirthCost)
+				Format.money(Config.RebirthCost),
+				"⭐ RENACER ⭐",
+				true
 			)
-			pad.Size = Vector3.new(10, 0.6, 10)
 		else
 			local item = Items.ById[id]
 			local priceText = item.Cost <= 0 and "¡GRATIS!" or Format.money(item.Cost)
-			pad = Builders.buildButton(plot, slot, id, item.Name, item.Cost, priceText)
+			pad = Builders.buildButton(plot, slot, id, item.Name, item.Cost, priceText, itemTag(item))
 		end
 		pad.Touched:Connect(function(hit)
 			local player = playerFromHit(hit)
@@ -347,6 +458,7 @@ local function buildOwned(plot)
 	for _, item in ipairs(Items.List) do
 		if plot.Session.Data.Owned[item.Id] and not plot.ItemModels[item.Id] then
 			plot.ItemModels[item.Id] = Builders.buildItem(plot, item)
+			hookItem(plot, plot.ItemModels[item.Id])
 		end
 	end
 end
@@ -420,6 +532,7 @@ function TycoonService.tryBuy(session, id: string)
 	local plot = session.Plot
 	local model = Builders.buildItem(plot, item)
 	plot.ItemModels[item.Id] = model
+	hookItem(plot, model)
 	refreshButtons(plot)
 	TycoonService.refreshStats(session)
 
@@ -430,6 +543,8 @@ function TycoonService.tryBuy(session, id: string)
 		subtitle = "+" .. math.floor(item.Bonus * 100) .. "% de dinero"
 	elseif item.Kind == "Line" then
 		subtitle = "¡Nuevos goteros disponibles!"
+	elseif item.Kind == "Floor" then
+		subtitle = "¡Sube por la rampa o el teletransporte!"
 	end
 	TycoonService.fx(session.Player, "Purchased", {
 		Name = item.Name,
@@ -541,7 +656,7 @@ local function onPlayerAdded(player: Player)
 	}
 	plot.Session = session
 	plot.Owner = player
-	plot.OwnerLabel.Text = player.DisplayName .. " Tycoon"
+	Builders.setOwnerText(plot, player.DisplayName .. " Tycoon")
 	sessions[player] = session
 
 	local ls = Instance.new("Folder")
@@ -590,7 +705,7 @@ local function onPlayerRemoving(player: Player)
 	clearPlotItems(plot)
 	plot.Session = nil
 	plot.Owner = nil
-	plot.OwnerLabel.Text = "Libre"
+	Builders.setOwnerText(plot, "¡LIBRE!")
 	refreshButtons(plot)
 	updatePendingLabel(plot)
 end
@@ -618,9 +733,15 @@ local function createWorld()
 		spawn.Parent = workspace
 	end
 
+	local ok, err = pcall(Builders.setupLighting)
+	if not ok then
+		warn("[MegaTycoon] Luz:", err)
+	end
+
 	local folder = Instance.new("Folder")
 	folder.Name = "Tycoons"
 	folder.Parent = workspace
+	local plotCFrames = {}
 
 	local perRow = math.ceil(Config.PlotCount / 2)
 	local spacing = Builders.PLOT_SIZE + 20
@@ -636,6 +757,7 @@ local function createWorld()
 			cf = CFrame.new(x, 0, Builders.PLOT_SIZE / 2 + 35) * CFrame.Angles(0, math.pi, 0)
 		end
 
+		table.insert(plotCFrames, cf)
 		local model = Instance.new("Model")
 		model.Name = "Plot" .. i
 		model.Parent = folder
@@ -656,6 +778,7 @@ local function createWorld()
 			DropTimers = {},
 			ActiveDrops = 0,
 			ButtonKey = nil,
+			Accent = Config.PlotColors[(i - 1) % #Config.PlotColors + 1],
 		}
 		Builders.buildBase(plot)
 
@@ -674,6 +797,11 @@ local function createWorld()
 		end)
 		table.insert(plots, plot)
 		updatePendingLabel(plot)
+	end
+
+	local okWorld, errWorld = pcall(Builders.buildWorld, plotCFrames)
+	if not okWorld then
+		warn("[MegaTycoon] Decoración del mundo:", errWorld)
 	end
 end
 
@@ -788,7 +916,33 @@ function TycoonService.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		lastAction[player] = nil
+		lastTeleport[player] = nil
 	end)
+
+	-- SOLO EN STUDIO: ayuda para probar rápido (no existe en el juego publicado).
+	-- Desde la barra de comandos del servidor:
+	--   game.ServerStorage.MegaDebug:Invoke("cash", 1e9)  -> te da dinero
+	--   game.ServerStorage.MegaDebug:Invoke("state")      -> dinero y objetos
+	if RunService:IsStudio() then
+		local debug = Instance.new("BindableFunction")
+		debug.Name = "MegaDebug"
+		debug.OnInvoke = function(action, arg)
+			local session = next(sessions) and sessions[next(sessions)]
+			if not session then
+				return "sin jugador"
+			end
+			if action == "cash" then
+				TycoonService.addCash(session, tonumber(arg) or 1e6)
+			end
+			local owned = {}
+			for itemId in pairs(session.Data.Owned) do
+				table.insert(owned, itemId)
+			end
+			table.sort(owned)
+			return string.format("cash=%s pending=%s owned=%s", Format.money(session.Data.Cash), Format.money(session.Pending), table.concat(owned, ","))
+		end
+		debug.Parent = game:GetService("ServerStorage")
+	end
 end
 
 return TycoonService

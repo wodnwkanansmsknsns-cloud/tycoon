@@ -21,24 +21,28 @@ Config.GamePasses = {
 	DoubleCash = {
 		Id = 0, -- <<< pega aquí el ID del Game Pass
 		Name = "x2 Dinero",
+		Icon = "💰",
 		Description = "Todo lo que ganas, por DOS. Para siempre.",
 		Order = 1,
 	},
 	AutoCollect = {
 		Id = 0, -- <<< pega aquí el ID del Game Pass
 		Name = "Auto-Cobro",
+		Icon = "🤖",
 		Description = "El dinero va directo a tu cuenta. Sin pisar el botón.",
 		Order = 2,
 	},
 	FastDroppers = {
 		Id = 0, -- <<< pega aquí el ID del Game Pass
 		Name = "Goteros Turbo",
+		Icon = "⚡",
 		Description = "Tus goteros sueltan el DOBLE de rápido.",
 		Order = 3,
 	},
 	VIP = {
 		Id = 0, -- <<< pega aquí el ID del Game Pass
 		Name = "VIP",
+		Icon = "👑",
 		Description = "+50% dinero, corres más rápido y etiqueta VIP.",
 		Order = 4,
 	},
@@ -53,6 +57,7 @@ Config.Products = {
 	CashSmall = {
 		Id = 0, -- <<< pega aquí el ID del Developer Product
 		Name = "Pack de Dinero",
+		Icon = "💵",
 		Description = "5 minutos de tus ingresos al instante.",
 		Kind = "Cash",
 		IncomeSeconds = 5 * 60,
@@ -62,6 +67,7 @@ Config.Products = {
 	CashMedium = {
 		Id = 0,
 		Name = "Maletín de Dinero",
+		Icon = "💼",
 		Description = "30 minutos de tus ingresos al instante.",
 		Kind = "Cash",
 		IncomeSeconds = 30 * 60,
@@ -71,6 +77,7 @@ Config.Products = {
 	CashLarge = {
 		Id = 0,
 		Name = "Cámara Acorazada",
+		Icon = "🏦",
 		Description = "3 HORAS de tus ingresos al instante.",
 		Kind = "Cash",
 		IncomeSeconds = 3 * 60 * 60,
@@ -80,6 +87,7 @@ Config.Products = {
 	Boost = {
 		Id = 0,
 		Name = "Boost x3 (15 min)",
+		Icon = "🚀",
 		Description = "Triplica tus ganancias 15 minutos. Se acumula.",
 		Kind = "Boost",
 		Seconds = 15 * 60,
@@ -108,7 +116,7 @@ Config.RainbowChance = 0.005 -- 0.5% son arcoíris
 Config.RainbowMultiplier = 50
 
 -- Renacer: reinicia el tycoon a cambio de un multiplicador permanente
-Config.RebirthCost = 20000000
+Config.RebirthCost = 10000000000 -- 10B (subió al añadir el segundo piso)
 Config.RebirthBonus = 0.5 -- +50% por cada renacimiento
 
 -- Regalo gratis cada X segundos de juego
@@ -121,8 +129,18 @@ Config.GiftMinimum = 100
 ---------------------------------------------------------------------------
 Config.PlotCount = 6
 Config.ConveyorSpeed = 14
-Config.MaxDropsPerPlot = 60
+Config.MaxDropsPerPlot = 80
 Config.ButtonSlots = 4 -- cuántos botones de compra se ven a la vez
+
+-- Color de acento de cada parcela (borde, arco de entrada, barandillas...)
+Config.PlotColors = {
+	Color3.fromRGB(255, 80, 160), -- rosa
+	Color3.fromRGB(60, 200, 255), -- azul
+	Color3.fromRGB(255, 190, 40), -- oro
+	Color3.fromRGB(120, 255, 110), -- verde
+	Color3.fromRGB(190, 110, 255), -- morado
+	Color3.fromRGB(255, 120, 60), -- naranja
+}
 
 -- Sonidos (archivos que vienen con Roblox). Puedes cambiarlos por
 -- "rbxassetid://NUMERO" de sonidos de la Creator Store.

@@ -12,6 +12,11 @@
 	  Refiner : arco sobre las cintas que da +Bonus al multiplicador del tycoon.
 	  Decor   : decoración; también suma +Bonus (pequeño) al multiplicador.
 
+	Floor   : construye el segundo piso (plataforma, escalera, teletransporte,
+	          su recolector y la primera cinta de arriba, Line = 3).
+	Las cintas 3 y 4 están en el segundo piso y tienen 4 huecos (Slot 1..4)
+	para los "Mega Goteros", más grandes.
+
 	Requires = id de otro objeto que hay que tener antes.
 	Precios ajustados con una simulación: ~10 min hasta el primer renacer,
 	una compra cada 10-40 segundos.
@@ -45,6 +50,24 @@ local Items = {
 	{ Id = "r5", Name = "Refinería Cósmica", Kind = "Refiner", Cost = 2000000, Bonus = 1.5, Index = 5, Color = Color3.fromRGB(255, 120, 220) },
 	{ Id = "d12", Name = "Gotero Arcoíris", Kind = "Dropper", Cost = 4000000, Line = 2, Slot = 6, Value = 54000, Color = Color3.fromRGB(255, 255, 255), Requires = "line2" },
 	{ Id = "dec6", Name = "Cartel Gigante", Kind = "Decor", Cost = 6000000, Bonus = 0.1, Decor = "Sign" },
+
+	-- SEGUNDO PISO (Floor = 2): se sube por la escalera o el teletransporte
+	{ Id = "floor2", Name = "¡Segundo Piso!", Kind = "Floor", Cost = 9000000, Line = 3 },
+	{ Id = "d13", Name = "Mega Gotero de Lava", Kind = "Dropper", Cost = 14000000, Line = 3, Slot = 1, Value = 130000, Color = Color3.fromRGB(255, 90, 20), Requires = "floor2" },
+	{ Id = "r6", Name = "Refinería de Plasma", Kind = "Refiner", Cost = 22000000, Bonus = 2, Floor = 2, X = 22, Color = Color3.fromRGB(0, 255, 230), Requires = "floor2" },
+	{ Id = "d14", Name = "Mega Gotero de Hielo", Kind = "Dropper", Cost = 35000000, Line = 3, Slot = 2, Value = 300000, Color = Color3.fromRGB(150, 230, 255), Requires = "floor2" },
+	{ Id = "dec7", Name = "Palmeras", Kind = "Decor", Cost = 50000000, Bonus = 0.1, Decor = "Palms" },
+	{ Id = "d15", Name = "Mega Gotero de Plasma", Kind = "Dropper", Cost = 80000000, Line = 3, Slot = 3, Value = 650000, Color = Color3.fromRGB(255, 60, 200), Requires = "floor2" },
+	{ Id = "d16", Name = "Mega Gotero de Neón", Kind = "Dropper", Cost = 150000000, Line = 3, Slot = 4, Value = 1400000, Color = Color3.fromRGB(60, 255, 90), Requires = "floor2" },
+	{ Id = "line4", Name = "Cinta del Segundo Piso", Kind = "Line", Cost = 220000000, Line = 4, Requires = "floor2" },
+	{ Id = "d17", Name = "Mega Gotero Meteorito", Kind = "Dropper", Cost = 350000000, Line = 4, Slot = 1, Value = 3000000, Color = Color3.fromRGB(140, 90, 60), Requires = "line4" },
+	{ Id = "dec8", Name = "Trono Dorado", Kind = "Decor", Cost = 500000000, Bonus = 0.1, Decor = "Throne", Requires = "floor2" },
+	{ Id = "d18", Name = "Mega Gotero Agujero Negro", Kind = "Dropper", Cost = 800000000, Line = 4, Slot = 2, Value = 6500000, Color = Color3.fromRGB(70, 20, 120), Requires = "line4" },
+	{ Id = "r7", Name = "Refinería Estelar", Kind = "Refiner", Cost = 1100000000, Bonus = 3, Floor = 2, X = 26, Color = Color3.fromRGB(255, 240, 120), Requires = "floor2" },
+	{ Id = "d19", Name = "Mega Gotero Supernova", Kind = "Dropper", Cost = 1700000000, Line = 4, Slot = 3, Value = 14000000, Color = Color3.fromRGB(255, 200, 80), Requires = "line4" },
+	{ Id = "dec9", Name = "Fuegos Artificiales", Kind = "Decor", Cost = 2500000000, Bonus = 0.1, Decor = "Fireworks", Requires = "floor2" },
+	{ Id = "d20", Name = "Mega Gotero Galaxia", Kind = "Dropper", Cost = 3800000000, Line = 4, Slot = 4, Value = 30000000, Color = Color3.fromRGB(120, 140, 255), Requires = "line4" },
+	{ Id = "dec10", Name = "Torre Holográfica", Kind = "Decor", Cost = 5500000000, Bonus = 0.1, Decor = "Tower", Requires = "floor2" },
 }
 
 local byId = {}

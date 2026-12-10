@@ -76,21 +76,43 @@ local function makeCard(parent, entry, isPass: boolean, order: number, onBuy)
 	local def = entry.Def
 	local frame = Ui.new("Frame", {
 		Size = UDim2.new(1, -12, 0, 84),
-		BackgroundColor3 = isPass and Color3.fromRGB(45, 40, 75) or Color3.fromRGB(35, 50, 70),
+		BackgroundColor3 = Color3.new(1, 1, 1),
 		LayoutOrder = order,
 		Parent = parent,
-	}, { Ui.corner(14), Ui.stroke(3) })
+	}, {
+		Ui.corner(14),
+		Ui.stroke(3, isPass and Color3.fromRGB(255, 200, 60) or Color3.fromRGB(90, 190, 255)),
+		isPass and Ui.gradient(Color3.fromRGB(70, 55, 120), Color3.fromRGB(38, 32, 66))
+			or Ui.gradient(Color3.fromRGB(40, 70, 105), Color3.fromRGB(26, 40, 62)),
+	})
+	-- Icono
+	local iconBox = Ui.new("Frame", {
+		Position = UDim2.fromOffset(10, 10),
+		Size = UDim2.fromOffset(64, 64),
+		BackgroundColor3 = Color3.fromRGB(15, 15, 28),
+		BackgroundTransparency = 0.3,
+		Parent = frame,
+	}, { Ui.corner(14) })
+	Ui.new("TextLabel", {
+		Size = UDim2.fromScale(0.86, 0.86),
+		Position = UDim2.fromScale(0.07, 0.07),
+		BackgroundTransparency = 1,
+		TextScaled = true,
+		Font = Enum.Font.FredokaOne,
+		Text = def.Icon or "⭐",
+		Parent = iconBox,
+	})
 	Ui.label({
-		Position = UDim2.fromOffset(12, 6),
-		Size = UDim2.new(0.62, -12, 0, 34),
+		Position = UDim2.fromOffset(84, 6),
+		Size = UDim2.new(0.62, -84, 0, 34),
 		Text = def.Name,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = isPass and Color3.fromRGB(255, 210, 60) or Color3.fromRGB(140, 220, 255),
 		Parent = frame,
 	})
 	local desc = Ui.new("TextLabel", {
-		Position = UDim2.fromOffset(12, 42),
-		Size = UDim2.new(0.62, -12, 0, 36),
+		Position = UDim2.fromOffset(84, 42),
+		Size = UDim2.new(0.62, -84, 0, 36),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium,
 		TextScaled = true,
@@ -164,16 +186,20 @@ function Shop.init(onBuy)
 	Ui.autoScale(holder)
 	window = Ui.new("Frame", {
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(25, 28, 45),
+		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = holder,
-	}, { Ui.corner(22), Ui.stroke(5, Color3.fromRGB(10, 10, 20)) })
+	}, {
+		Ui.corner(22),
+		Ui.stroke(5, Color3.fromRGB(255, 200, 60)),
+		Ui.gradient(Color3.fromRGB(34, 38, 64), Color3.fromRGB(16, 18, 30)),
+	})
 	windowScale = Ui.new("UIScale", { Parent = window })
 	Shop.Holder = holder
 
 	Ui.label({
 		Position = UDim2.fromOffset(20, 10),
 		Size = UDim2.new(1, -100, 0, 50),
-		Text = "TIENDA",
+		Text = "🛒 TIENDA",
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Color3.fromRGB(255, 210, 60),
 		Parent = window,

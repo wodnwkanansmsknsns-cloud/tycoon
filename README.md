@@ -103,7 +103,13 @@ se entiende en 30 segundos, cada compra acelera la siguiente, y el renacer da un
 
 - **Siempre hay algo a punto de comprar**: se ven los 4 botones más baratos; se ponen **verdes** cuando te llega el dinero.
 - **Ritmo rápido**: primer gotero gratis, segunda compra a los ~10 s, una compra cada 10-40 s.
-- **Renacer**: al tenerlo todo, renaces con +50% de dinero para siempre. Cada vuelta es más rápida (10 → 7 → 5 min).
+- **Segundo piso** (desde $9M): plataforma con rampa, teletransporte morado (⬆ SUBIR / ⬇ BAJAR),
+  su propio recolector y dos cintas con 8 **Mega Goteros**, más refinerías, trono dorado,
+  fuegos artificiales y una torre holográfica. 40 objetos en total.
+- **Renacer**: al tenerlo todo ($10B), renaces con +50% de dinero para siempre. Primera vuelta ~15 min, luego más rápido.
+- **Aviso "Siguiente"**: una barra abajo se llena con tu dinero hasta la próxima compra y late cuando ya puedes.
+- **Mundo decorado**: plaza central con monedas gigantes que giran, farolas, árboles y flores;
+  cada parcela tiene su color (borde de neón, arco de entrada con tu nombre, barandillas).
 - **Feedback por todas partes**: números que saltan, monedas que vuelan al contador, sonido que sube de tono
   si cobras seguido, golpe de cámara, confeti, banners de *¡DESBLOQUEADO!*, piezas que suben rebotando.
 - **Gotas especiales** doradas y arcoíris: picos de sorpresa gratis.
@@ -136,3 +142,13 @@ src/client/               → StarterPlayerScripts.Client
 ```
 
 Para cambiar precios o añadir goteros, edita `Items.luau`. Para cambiar cuánto da cada pase, `Config.luau`.
+
+### Probar rápido en Studio
+
+Solo en Studio existe `ServerStorage.MegaDebug`. Con el juego en Play, en la barra de comandos
+(View → Command Bar, en modo Servidor):
+
+```lua
+game.ServerStorage.MegaDebug:Invoke("cash", 1e9)  -- te da $1B de prueba
+game.ServerStorage.MegaDebug:Invoke("state")      -- dinero y objetos comprados
+```

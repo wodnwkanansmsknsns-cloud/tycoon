@@ -35,9 +35,20 @@ end)
 ---------------------------------------------------------------------------
 -- Atributos del jugador -> interfaz
 ---------------------------------------------------------------------------
+local function updateNext()
+	Hud.setNext(Effects.nextPurchase(), player:GetAttribute("Cash") or 0)
+end
+
 local function onCash()
 	Hud.setCash(player:GetAttribute("Cash") or 0)
 	Effects.colorButtons()
+	updateNext()
+end
+
+-- Cuando cambian los botones de tu parcela, se actualiza el aviso "Siguiente"
+Effects.onWatch = function()
+	Effects.onButtonsChanged(updateNext)
+	updateNext()
 end
 
 local function onInfo()
@@ -139,6 +150,12 @@ function handlers.ProductBought(data)
 		Hud.coinBurst(16)
 	end
 	Hud.confetti(50)
+end
+
+function handlers.Teleport()
+	Effects.play("Rebirth", 1.6)
+	Hud.flash(Color3.fromRGB(190, 140, 255))
+	Effects.cameraPunch(8)
 end
 
 function handlers.Toast(data)

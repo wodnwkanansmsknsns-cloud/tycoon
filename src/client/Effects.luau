@@ -13,6 +13,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local player = Players.LocalPlayer
 
 local Effects = {}
+Effects.onWatch = nil :: ((...any) -> ())?
 
 ---------------------------------------------------------------------------
 -- Sonidos
@@ -74,13 +75,82 @@ function Effects.colorButtons()
 			local can = cash >= cost
 			pad.Color = can and AFFORD or CANT
 			local info = pad:FindFirstChild("Info")
-			local price = info and info:FindFirstChild("Price")
+			local price = info and info:FindFirstChild("Price", true)
 			if price then
 				price.TextColor3 = can and Color3.fromRGB(120, 255, 140) or Color3.fromRGB(255, 120, 120)
+			end
+			local glow = pad:FindFirstChild("AffordLight")
+			if glow then
+				glow.Enabled = can
 			end
 		end
 	end
 end
+
+-- Devuelve el botón más barato de tu parcela: { Name, Cost } (para el aviso "Siguiente")
+function Effects.nextPurchase()
+	local folder = myButtons()
+	if not folder then
+		return nil
+	end
+	local best
+	for _, pad in ipairs(folder:GetChildren()) do
+		if pad:IsA("BasePart") then
+			local cost = pad:GetAttribute("Cost") or 0
+			if not best or cost < best.Cost then
+				local title = pad:FindFirstChild("Title", true)
+				best = { Name = title and title.Text or "?", Cost = cost }
+			end
+		end
+	end
+	return best
+end
+
+function Effects.onButtonsChanged(callback)
+	local folder = myButtons()
+	if folder then
+		folder.ChildAdded:Connect(function()
+			task.defer(callback)
+		end)
+		folder.ChildRemoved:Connect(function()
+			task.defer(callback)
+		end)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Piezas que giran y flotan (gemas de los Mega Goteros, monedas gigantes)
+-- Se mueven solo en tu pantalla, así no cuestan nada al servidor.
+---------------------------------------------------------------------------
+local spinning = {} -- [BasePart] = { Base = CFrame, Speed = number, Phase = number }
+
+local function track(obj)
+	if obj:IsA("BasePart") and obj:GetAttribute("Spin") then
+		task.defer(function()
+			if obj.Parent and not spinning[obj] then
+				spinning[obj] = { Base = obj.CFrame, Speed = obj:GetAttribute("Spin"), Phase = math.random() * 6 }
+			end
+		end)
+	end
+end
+
+for _, d in ipairs(Workspace:GetDescendants()) do
+	track(d)
+end
+Workspace.DescendantAdded:Connect(track)
+Workspace.DescendantRemoving:Connect(function(obj)
+	spinning[obj] = nil
+end)
+
+game:GetService("RunService").RenderStepped:Connect(function()
+	local t = os.clock()
+	for p, info in pairs(spinning) do
+		local bob = math.sin(t * 2 + info.Phase) * 0.35
+		p.CFrame = CFrame.new(info.Base.Position + Vector3.new(0, bob, 0))
+			* CFrame.Angles(0, t * info.Speed + info.Phase, 0)
+			* info.Base.Rotation
+	end
+end)
 
 local watchedFolder
 function Effects.watchButtons()
@@ -93,6 +163,9 @@ function Effects.watchButtons()
 		task.defer(Effects.colorButtons)
 	end)
 	Effects.colorButtons()
+	if Effects.onWatch then
+		Effects.onWatch()
+	end
 end
 
 ---------------------------------------------------------------------------
